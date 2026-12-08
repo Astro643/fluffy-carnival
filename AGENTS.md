@@ -67,9 +67,10 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
   Turn calls resample up to `TURN_PARSE_ATTEMPTS` (3) times when the model
   returns unparseable JSON before the run fails (`generateAgentTurn` in
   `agent.ts`); transport errors are not retried.
-  `sandbox_web_search` tries DuckDuckGo's HTML then lite endpoints (rotating browser UAs, both markups
-  parsed) because DDG bot-blocks datacenter IPs; when every DDG attempt fails and `TAVILY_API_KEY` is
-  set, it falls back to Tavily's search API and returns the same `{title, url, snippet}` shape.
+  `sandbox_web_search` is a paid API only — no scraping, no fallback: Trial/operator queries go to
+  Exa (`EXA_API_KEY`, type auto) and Free queries to Parallel (`PARALLEL_API_KEY`, mode fast), each
+  plan falling back to the other's key when its own is unset; with neither key the tool reports
+  itself unconfigured.
   Run memory (todos/scratchpad) is derived server-side in
   `app/lib/run-memory.ts`, not by the model. Destructive Discord tools and every
   `http_request` pause for approval (`awaiting_approval`, the pending approval and its token live in the `approval` jsonb).
@@ -155,7 +156,7 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
 ## Env vars (see .env.example)
 
 `DATABASE_URL` (Prisma Postgres pooled string), `DB_POOL_MAX` (optional), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_API_KEY` (optional, infra dashboard), `MAILEROO_API_KEY`, `MAILEROO_FROM`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `MODAL_LLM_URL` (required — the only model backend), `MODAL_LLM_TIMEOUT_MS`, `MODAL_LLM_JSON_MODE`, `STEEL_API_KEY`,
-`DISCORD_TOKEN`, `DISCORD_APP_ID`, `DISCORD_APP_PUBLIC_KEY`, optional `DISCORD_GUILD_ID` (bearer API key only), optional `AGENT_API_KEY`, optional `COMPOSIO_API_KEY` (turns on connected apps; unset = the feature is invisible) + `COMPOSIO_TOOLKITS` (Trial scope: unset or `*` = whole Composio catalog, comma list = restrict; default catalog) + `COMPOSIO_FREE_TOOLKITS` (Free scope: comma slugs, default gmail,googlecalendar,googledrive,notion; `""` = no free access), optional `TAVILY_API_KEY` (fallback for `sandbox_web_search` when DuckDuckGo blocks the server's IP; unset = DDG only), `PORT`, `NODE_ENV`.
+`DISCORD_TOKEN`, `DISCORD_APP_ID`, `DISCORD_APP_PUBLIC_KEY`, optional `DISCORD_GUILD_ID` (bearer API key only), optional `AGENT_API_KEY`, optional `COMPOSIO_API_KEY` (turns on connected apps; unset = the feature is invisible) + `COMPOSIO_TOOLKITS` (Trial scope: unset or `*` = whole Composio catalog, comma list = restrict; default catalog) + `COMPOSIO_FREE_TOOLKITS` (Free scope: comma slugs, default gmail,googlecalendar,googledrive,notion; `""` = no free access), `EXA_API_KEY` (Trial/operator web search) + `PARALLEL_API_KEY` (Free web search; each plan uses the other key when its own is unset), `PORT`, `NODE_ENV`.
 
 Deploy: `render.yaml` (Render web service, `npm ci` / `npm start`; health check is `/healthz`, which does
 not query the database because Prisma Postgres bills per query).

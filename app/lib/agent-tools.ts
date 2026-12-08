@@ -301,94 +301,38 @@ function minimizeDiscordOutput(tool: AgentToolName, data: unknown): unknown {
   return data;
 }
 
-const decodeEntities = (s: string) =>
-  s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-
-const stripTags = (s: string) => decodeEntities(s.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
-
 interface SearchResult {
   title: string;
   url: string;
   snippet?: string;
 }
 
-// DuckDuckGo bot-limits datacenter IPs (which is where this runs) and throttles
-// bursts, so search tries the HTML endpoint with a browser UA first, then the
-// lite endpoint, with one retry each. Both markups are parsed below.
-const SEARCH_UAS = [
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
-];
-const SEARCH_ENDPOINTS = [
-  "https://html.duckduckgo.com/html/?q=",
-  "https://lite.duckduckgo.com/lite/?q=",
-];
-
-async function fetchSearchHtml(url: string): Promise<string | null> {
-  for (const ua of SEARCH_UAS) {
-    try {
-      const res = await fetch(url, {
-        headers: { "User-Agent": ua, Accept: "text/html" },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (res.ok) return (await readResponseText(res, MAX_UPSTREAM_BODY)).text;
-    } catch {
-      // try the next UA / endpoint
-    }
-  }
-  return null;
-}
-
-function parseSearchResults(html: string): SearchResult[] {
-  const results: SearchResult[] = [];
-  // html.duckduckgo.com uses class="result__a"; lite.duckduckgo.com uses
-  // class='result-link' (single quotes). Snippets come in two markups too.
-  const anchorRe = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>|<a[^>]*class='result-link'[^>]*href='([^']+)'[^>]*>([\s\S]*?)<\/a>|<a[^>]*class="result-link"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  const snippetRe = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>|<td[^>]*class="result-snippet"[^>]*>([\s\S]*?)<\/td>|<td[^>]*class='result-snippet'[^>]*>([\s\S]*?)<\/td>/g;
-  const snippets: string[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = snippetRe.exec(html))) snippets.push(stripTags(m[1] ?? m[2] ?? m[3] ?? ""));
-
-  while ((m = anchorRe.exec(html)) && results.length < 5) {
-    let href = decodeEntities(m[1] ?? m[3] ?? m[5] ?? "");
-    const uddg = /[?&]uddg=([^&]+)/.exec(href);
-    if (uddg) href = decodeURIComponent(uddg[1]);
-    results.push({
-      title: stripTags(m[2] ?? m[4] ?? m[6] ?? ""),
-      url: href,
-      snippet: snippets[results.length] || undefined,
-    });
-  }
-  return results;
-}
-
-// Paid fallback for when DuckDuckGo bot-blocks us (datacenter IPs get throttled hard).
-// TAVILY_API_KEY unset = no fallback, DDG failure stays an honest tool error.
-async function tavilySearch(query: string): Promise<SearchResult[] | null> {
-  const key = process.env.TAVILY_API_KEY;
+// Paid search providers are the only path: Trial/operator get Exa (freshest, deepest), Free gets
+// Parallel fast. With neither key configured the tool reports itself unconfigured.
+async function exaSearch(query: string): Promise<SearchResult[] | null> {
+  const key = process.env.EXA_API_KEY;
   if (!key) return null;
   try {
-    const res = await fetch("https://api.tavily.com/search", {
+    const res = await fetch("https://api.exa.ai/search", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ api_key: key, query, max_results: 5, search_depth: "basic" }),
+      headers: { "content-type": "application/json", "x-api-key": key },
+      body: JSON.stringify({
+        query,
+        type: "auto",
+        numResults: 5,
+        contents: { text: { maxCharacters: 400 } },
+      }),
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { results?: { title?: unknown; url?: unknown; content?: unknown }[] };
+    const data = (await res.json()) as { results?: { title?: unknown; url?: unknown; text?: unknown }[] };
     const results = (Array.isArray(data.results) ? data.results : [])
-      .filter((r): r is { title: string; url: string; content?: unknown } => typeof r.title === "string" && typeof r.url === "string")
+      .filter((r): r is { title: string; url: string; text?: unknown } => typeof r.title === "string" && typeof r.url === "string")
       .slice(0, 5)
       .map((r) => ({
         title: r.title,
         url: r.url,
-        snippet: typeof r.content === "string" ? r.content.slice(0, 300) : undefined,
+        snippet: typeof r.text === "string" ? r.text.slice(0, 300) : undefined,
       }));
     return results.length ? results : null;
   } catch {
@@ -396,26 +340,55 @@ async function tavilySearch(query: string): Promise<SearchResult[] | null> {
   }
 }
 
-async function runWebSearch(call: AgentToolCall): Promise<AgentToolResult> {
-  const query = requiredString(call.arguments, "query", 300);
-  let lastStatus = "no response";
-  for (const endpoint of SEARCH_ENDPOINTS) {
-    const url = endpoint + encodeURIComponent(query);
-    const html = await fetchSearchHtml(url);
-    if (html === null) {
-      lastStatus = "fetch failed";
-      continue;
-    }
-    const results = parseSearchResults(html);
-    if (!results.length) {
-      lastStatus = "no results parsed";
-      continue;
-    }
-    return { ok: true, output: clip(JSON.stringify(results, null, 2)) };
+async function parallelSearch(query: string): Promise<SearchResult[] | null> {
+  const key = process.env.PARALLEL_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch("https://api.parallel.ai/v1/search", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key },
+      body: JSON.stringify({
+        objective: query,
+        search_queries: [query],
+        mode: "fast",
+        advanced_settings: { max_results: 5 },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { results?: { title?: unknown; url?: unknown; excerpts?: unknown }[] };
+    const results = (Array.isArray(data.results) ? data.results : [])
+      .filter((r): r is { title: string; url: string; excerpts?: unknown } => typeof r.title === "string" && typeof r.url === "string")
+      .slice(0, 5)
+      .map((r) => ({
+        title: r.title,
+        url: r.url,
+        snippet: Array.isArray(r.excerpts) ? r.excerpts.filter((e): e is string => typeof e === "string").join(" ").slice(0, 300) : undefined,
+      }));
+    return results.length ? results : null;
+  } catch {
+    return null;
   }
-  const fallback = await tavilySearch(query);
-  if (fallback) return { ok: true, output: clip(JSON.stringify(fallback, null, 2)) };
-  return { ok: false, output: `Web search failed (${lastStatus})` };
+}
+
+// Which paid provider this plan's searches go through, or null when no key is configured.
+function paidSearchFor(plan?: string): "exa" | "parallel" | null {
+  const exa = Boolean(process.env.EXA_API_KEY);
+  const parallel = Boolean(process.env.PARALLEL_API_KEY);
+  const premium = plan === "trial" || plan === "operator";
+  if (premium) return exa ? "exa" : parallel ? "parallel" : null;
+  return parallel ? "parallel" : exa ? "exa" : null;
+}
+
+async function runWebSearch(call: AgentToolCall, plan?: string): Promise<AgentToolResult> {
+  const query = requiredString(call.arguments, "query", 300);
+  const paid = paidSearchFor(plan);
+  if (paid) {
+    const results = paid === "exa" ? await exaSearch(query) : await parallelSearch(query);
+    if (results) return { ok: true, output: clip(JSON.stringify(results, null, 2)) };
+    return { ok: false, output: `Web search failed (${paid} returned no results)` };
+  }
+  return { ok: false, output: "Web search is not configured on this server (EXA_API_KEY / PARALLEL_API_KEY)." };
 }
 
 // Per-run Steel browser session. Sessions are released when the run finishes
@@ -808,7 +781,7 @@ export function closeBrowserTab(runId: string) {
 
 export async function executeAgentTool(call: AgentToolCall, ctx?: AgentToolContext): Promise<AgentToolResult> {
   try {
-    if (call.tool === "sandbox_web_search") return await runWebSearch(call);
+    if (call.tool === "sandbox_web_search") return await runWebSearch(call, ctx?.plan);
     if (call.tool === "sandbox_browse") return await runBrowserTool(call, ctx?.runId, ctx?.userId);
     if (call.tool === "sandbox_exec") return await runExecTool(call, ctx);
     if (call.tool === "http_request") return await runHttpTool(call);

@@ -19,6 +19,7 @@ export interface PlanPageProps {
 const TRIAL_BENEFITS = [
   "Full agent access for 30 days",
   "Every toolset, including browser automation and an open sandbox network",
+  "Exa web search — the freshest, deepest results on every query",
   "Subagents — big research tasks fan out to parallel subagents that report back one summary",
   "Priority execution",
   "Full request history and step logs",
@@ -26,6 +27,7 @@ const TRIAL_BENEFITS = [
 
 const FREE_BENEFITS = [
   "Core agent toolsets, plus a restricted sandbox shell",
+  "Fast web search on every run",
   "Standard execution",
   "Community support",
   "Free for as long as the service exists",
