@@ -20,6 +20,7 @@ const TRIAL_BENEFITS = [
   "Full agent access for 30 days",
   "Every toolset, including browser automation and an open sandbox network",
   "Exa web search — the freshest, deepest results on every query",
+  "Deep research — cited reports on complex questions via Parallel's Task API",
   "Subagents — big research tasks fan out to parallel subagents that report back one summary",
   "Priority execution",
   "Full request history and step logs",

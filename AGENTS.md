@@ -71,6 +71,10 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
   Exa (`EXA_API_KEY`, type auto) and Free queries to Parallel (`PARALLEL_API_KEY`, mode fast), each
   plan falling back to the other's key when its own is unset; with neither key the tool reports
   itself unconfigured.
+  `sandbox_research` (Trial/operator only, in `PREMIUM_TOOLS`) is Parallel's Task API deep research
+  on the same `PARALLEL_API_KEY`: one objective in, a cited markdown report out (processor tier via
+  `PARALLEL_TASK_PROCESSOR`, default `base`; the result call blocks up to 240s). It is deliberately
+  NOT in `PARALLEL_SAFE_TOOLS`, so subagents never spawn multi-minute paid calls.
   Run memory (todos/scratchpad) is derived server-side in
   `app/lib/run-memory.ts`, not by the model. Destructive Discord tools and every
   `http_request` pause for approval (`awaiting_approval`, the pending approval and its token live in the `approval` jsonb).

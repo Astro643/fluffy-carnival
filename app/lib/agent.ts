@@ -226,7 +226,7 @@ const PLAN_NOTE = (plan?: "free" | "full") =>
   plan === undefined
     ? ""
     : plan === "free"
-    ? `\n\nThis user is on the Free plan: sandbox_browse is not available to them — never plan it. If the request needs browser automation, return an answer explaining that it requires the Trial plan and they can switch plans on the plan page. sandbox_exec works but is limited to 30-second commands that can only reach package registries and code hosts.`
+    ? `\n\nThis user is on the Free plan: sandbox_browse and sandbox_research are not available to them — never plan them. If the request needs browser automation or deep research, return an answer explaining that it requires the Trial plan and they can switch plans on the plan page. sandbox_exec works but is limited to 30-second commands that can only reach package registries and code hosts.`
     : `\n\nThis user has full tool access: every tool is available, including sandbox_browse. Do not claim any tool is plan-restricted.`;
 
 export async function generateAgentPlan(

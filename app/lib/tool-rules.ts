@@ -48,7 +48,12 @@ export function taintsRun(tool: string, ctx?: ApprovalContext): boolean {
   if (tool === "sandbox_exec") return Boolean(ctx?.openNetwork); // output of commands that touched the internet
   // Anything that comes back from a connected app (an email, a doc, an issue) was written by someone else.
   if (tool.startsWith("composio_")) return true;
-  return tool === "sandbox_web_search" || tool === "sandbox_browse" || tool === "http_request";
+  return (
+    tool === "sandbox_web_search" ||
+    tool === "sandbox_research" ||
+    tool === "sandbox_browse" ||
+    tool === "http_request"
+  );
 }
 
 // Approval is needed for hard-to-undo Discord tools and for every http_request. Even a plain GET can carry
@@ -115,6 +120,7 @@ export function describeCall(call: AgentToolCall, names?: Record<string, string>
   }
   if (call.tool === "composio_search_tools") return `find app tools: ${JSON.stringify(text("query", 200))}`;
   if (call.tool === "sandbox_exec") return `run command: ${JSON.stringify(text("command", 400))}`;
+  if (call.tool === "sandbox_research") return `research: ${JSON.stringify(text("objective", 200))}`;
   if (call.tool === "sandbox_browse") {
     const instruction = text("instruction", 120);
     return `open ${text("url", 200)}${instruction ? ` and ${JSON.stringify(instruction)}` : ""}`.trim();
