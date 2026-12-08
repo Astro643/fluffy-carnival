@@ -329,11 +329,15 @@ details .ans p+p{margin-top:10px}
 .wl-inline .wl-label{flex:1 1 220px}
 .wl-stack{display:grid;gap:14px;max-width:420px}
 .wl-check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
-.wl-app-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.wl-app{display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:var(--canvas);border:1px solid var(--border);align-items:flex-start}
-.wl-app-name{font-weight:600;font-size:15px;color:var(--ink)}
-.wl-app-state{font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.wl-app-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.wl-app{display:grid;grid-template-columns:42px 1fr auto;gap:12px;align-items:center;padding:14px 16px;background:var(--canvas);border:1px solid var(--border)}
+.wl-app-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--border);background:var(--surface);font:500 13px var(--mono);letter-spacing:.05em;color:var(--ink-2)}
+.wl-app-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.wl-app-name{font-weight:600;font-size:15px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl-app-state{font:400 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
 .wl-app-on{color:var(--emerald)}
+.wl-app .wl-inline{margin:0}
+.wl-app form{margin:0}
 .wl-more summary{cursor:pointer;font-weight:500;color:var(--ink)}
 .wl-more ul{margin:10px 0 0;padding-left:20px;display:grid;gap:8px}
 .wl-tips{margin:0;padding-left:20px;display:grid;gap:10px}
