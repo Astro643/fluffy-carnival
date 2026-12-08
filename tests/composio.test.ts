@@ -130,7 +130,7 @@ describe("composio config", () => {
       assert.deepEqual(composioScope("trial"), ["gmail", "github"])
       // Free is always a list — the default safe set, never the open catalog.
       delete process.env.COMPOSIO_TOOLKITS
-      assert.deepEqual(composioScope("free"), ["googlecalendar", "googledrive", "notion"])
+      assert.deepEqual(composioScope("free"), ["gmail", "googlecalendar", "googledrive", "notion"])
       process.env.COMPOSIO_FREE_TOOLKITS = "notion, bad slug!"
       assert.deepEqual(composioScope("free"), ["notion"])
       process.env.COMPOSIO_FREE_TOOLKITS = ""

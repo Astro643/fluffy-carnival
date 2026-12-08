@@ -16,7 +16,7 @@ import { readResponseText } from "./net.ts";
 
 export { describeCall, requiresApproval, taintsRun };
 import { intFromEnv, type PlanKind } from "./tier.ts";
-import { SandboxGate } from "./sandbox-gate.ts";
+import { DbSandboxGate } from "./gate-db.ts";
 
 type Command = Steel.Command;
 type CommandResult = Steel.CommandResult;
@@ -427,7 +427,9 @@ const steelSessions = new Map<string, string>();
 // sandboxes: a run holds a slot while its session lives, gives it up after an
 // idle gap (which also releases the session), and waiting runs are served
 // fairly. STEEL_SLOTS bounds the blast radius on a busy day.
-const steelGate = new SandboxGate({
+// Postgres-backed so every instance enforces the same slot budget (gate_holders/gate_served tables).
+const steelGate = new DbSandboxGate({
+  gate: "steel",
   slots: intFromEnv("STEEL_SLOTS", 2),
   idleMs: intFromEnv("STEEL_IDLE_SECONDS", 60) * 1000,
   maxHoldMs: intFromEnv("STEEL_MAX_HOLD_SECONDS", 300) * 1000,

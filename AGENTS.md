@@ -89,7 +89,7 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
   person's own Gmail, GitHub, Calendar, Slack, Notion... The operator key has no person and gets none. Plan scope comes
   from `composioScope(actor)` in `lib/composio-config.ts` (no SDK): `null` = the whole Composio catalog, a slug list =
   only those apps. Trial defaults to the full catalog (`COMPOSIO_TOOLKITS` unset or `"*"`; a comma list restricts it);
-  Free is always `COMPOSIO_FREE_TOOLKITS` (default googlecalendar,googledrive,notion — never open). `lib/composio.ts`
+  Free is always `COMPOSIO_FREE_TOOLKITS` (default gmail,googlecalendar,googledrive,notion — never open). `lib/composio.ts`
   (the SDK, loaded on demand) enforces the scope on every call: `listConnections`/`connectedToolkits` take an optional
   slug filter, `startConnection` validates against the scope (catalog lookup when open), `searchTools`/`executeTool` take
   the actor and reject out-of-scope toolkits, `appStatus` returns connection rows for open plans and per-app rows for
@@ -155,7 +155,7 @@ Single Remix 3.3.0 app: marketing site + Console overlay + agent backend
 ## Env vars (see .env.example)
 
 `DATABASE_URL` (Prisma Postgres pooled string), `DB_POOL_MAX` (optional), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_API_KEY` (optional, infra dashboard), `MAILEROO_API_KEY`, `MAILEROO_FROM`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `MODAL_LLM_URL` (required — the only model backend), `MODAL_LLM_TIMEOUT_MS`, `MODAL_LLM_JSON_MODE`, `STEEL_API_KEY`,
-`DISCORD_TOKEN`, `DISCORD_APP_ID`, `DISCORD_APP_PUBLIC_KEY`, optional `DISCORD_GUILD_ID` (bearer API key only), optional `AGENT_API_KEY`, optional `COMPOSIO_API_KEY` (turns on connected apps; unset = the feature is invisible) + `COMPOSIO_TOOLKITS` (Trial scope: unset or `*` = whole Composio catalog, comma list = restrict; default catalog) + `COMPOSIO_FREE_TOOLKITS` (Free scope: comma slugs, default googlecalendar,googledrive,notion; `""` = no free access), optional `TAVILY_API_KEY` (fallback for `sandbox_web_search` when DuckDuckGo blocks the server's IP; unset = DDG only), `PORT`, `NODE_ENV`.
+`DISCORD_TOKEN`, `DISCORD_APP_ID`, `DISCORD_APP_PUBLIC_KEY`, optional `DISCORD_GUILD_ID` (bearer API key only), optional `AGENT_API_KEY`, optional `COMPOSIO_API_KEY` (turns on connected apps; unset = the feature is invisible) + `COMPOSIO_TOOLKITS` (Trial scope: unset or `*` = whole Composio catalog, comma list = restrict; default catalog) + `COMPOSIO_FREE_TOOLKITS` (Free scope: comma slugs, default gmail,googlecalendar,googledrive,notion; `""` = no free access), optional `TAVILY_API_KEY` (fallback for `sandbox_web_search` when DuckDuckGo blocks the server's IP; unset = DDG only), `PORT`, `NODE_ENV`.
 
 Deploy: `render.yaml` (Render web service, `npm ci` / `npm start`; health check is `/healthz`, which does
 not query the database because Prisma Postgres bills per query).
@@ -200,9 +200,14 @@ not query the database because Prisma Postgres bills per query).
   many run at once. Modal reaps an idle box after its idle timeout; a reclaimed sandbox loses its files and the tool says so.
 - Caps (tier.ts, env-tunable): runs/day `FREE_RUNS_PER_DAY`=10, `TRIAL_RUNS_PER_DAY`=100; shell minutes/day
   `FREE_SANDBOX_MINUTES_PER_DAY`=10, `TRIAL_SANDBOX_MINUTES_PER_DAY`=30. The operator bearer key is uncapped.
-- Browser sessions bill per minute, so `sandbox_browse` sessions are limited by a gate (`SandboxGate`,
-  `steelGate` in `agent-tools.ts`; it lives in this process's memory, so run a single instance): `STEEL_SLOTS`=2 concurrent, idle release after `STEEL_IDLE_SECONDS`=60
-  (which also releases the Steel session), `STEEL_MAX_HOLD_SECONDS`=300, `STEEL_MAX_WAIT_SECONDS`=90.
+- Browser sessions bill per minute, so `sandbox_browse` sessions are limited by a gate (`DbSandboxGate` in
+  `lib/gate-db.ts`, `steelGate` in `agent-tools.ts`): slots, waiters and idle/max-hold leases live in Postgres
+  (`gate_holders`, `gate_served`), so any number of instances shares one budget. Grants serialize on a
+  transaction-scoped advisory lock; expiry is lazy (stale rows deleted on the next acquire/touch). Caveat: the
+  Steel session itself lives in the process that created it, so a slot evicted by another instance frees the DB
+  row but that session is reaped by Steel's own inactivity timeout. `STEEL_SLOTS`=2 concurrent, idle release after
+  `STEEL_IDLE_SECONDS`=60 (which also releases the Steel session), `STEEL_MAX_HOLD_SECONDS`=300, `STEEL_MAX_WAIT_SECONDS`=90.
+  The in-memory `SandboxGate` (`lib/sandbox-gate.ts`) remains for tests.
 
 ## Future work (noted, not built)
 - Streaming the model's own tokens and live `sandbox_exec` output (today: step-level progress only). A durable feed (Postgres

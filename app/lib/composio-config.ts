@@ -3,7 +3,7 @@
 // separate from composio.ts so importing this never loads the SDK (composio.ts is loaded on demand,
 // only when a connected-app feature is actually used).
 
-const DEFAULT_FREE_TOOLKITS = ["googlecalendar", "googledrive", "notion"]
+const DEFAULT_FREE_TOOLKITS = ["gmail", "googlecalendar", "googledrive", "notion"]
 
 export const composioEnabled = () => Boolean(process.env.COMPOSIO_API_KEY)
 
@@ -23,8 +23,9 @@ export function allowedToolkits(): string[] {
   return parseToolkitList(raw)
 }
 
-// Free plan scope: COMPOSIO_FREE_TOOLKITS, defaulting to a small safe set (productivity apps only —
-// no email or messaging). Set it to a comma list to change the set, or to "" for no free access.
+// Free plan scope: COMPOSIO_FREE_TOOLKITS, defaulting to a small safe set (personal productivity —
+// Gmail reads/writes still need approval like every other write). Set it to a comma list to change
+// the set, or to "" for no free access.
 export function freeToolkits(): string[] {
   const raw = process.env.COMPOSIO_FREE_TOOLKITS
   if (raw === undefined) return [...DEFAULT_FREE_TOOLKITS]

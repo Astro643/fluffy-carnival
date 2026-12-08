@@ -215,7 +215,9 @@ async function renderSettings(
       const composio = await import("../lib/composio.ts")
       const status = await composio.appStatus(user.id, appActor)
       apps = status.map((entry) => ({ toolkit: entry.toolkit, connected: entry.connectionId !== null }))
-      if (appScope === null) appCatalog = await composio.toolkitCatalog()
+      // The catalog doubles as the display-name source for every plan (cached ~10 min in composio.ts);
+      // list-scoped plans just don't get the connect picker.
+      appCatalog = await composio.toolkitCatalog().catch(() => null)
     } catch (error) {
       console.error("connected apps lookup failed:", error)
       appsError = true
@@ -232,6 +234,7 @@ async function renderSettings(
         apps={apps}
         appsError={appsError}
         appCatalog={appCatalog}
+        appCatalogOpen={appScope === null}
         notice={notice}
         error={extra.error}
       />

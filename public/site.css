@@ -329,6 +329,11 @@ details .ans p+p{margin-top:10px}
 .wl-inline .wl-label{flex:1 1 220px}
 .wl-stack{display:grid;gap:14px;max-width:420px}
 .wl-check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
+.wl-app-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.wl-app{display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:var(--canvas);border:1px solid var(--border);align-items:flex-start}
+.wl-app-name{font-weight:600;font-size:15px;color:var(--ink)}
+.wl-app-state{font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.wl-app-on{color:var(--emerald)}
 .wl-more summary{cursor:pointer;font-weight:500;color:var(--ink)}
 .wl-more ul{margin:10px 0 0;padding-left:20px;display:grid;gap:8px}
 .wl-tips{margin:0;padding-left:20px;display:grid;gap:10px}

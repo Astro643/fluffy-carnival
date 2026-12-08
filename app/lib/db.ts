@@ -153,6 +153,25 @@ const DDL = [
     )
   `,
   `CREATE INDEX IF NOT EXISTS schedules_due ON schedules (enabled, next_run_at)`,
+  // Shared slot budgets for billed resources (Steel browser sessions), so every instance enforces
+  // the same caps. Rows are leases: last_touch expires them lazily, busy protects a mid-command run.
+  `    CREATE TABLE IF NOT EXISTS gate_holders (
+      gate text NOT NULL,
+      run_id text NOT NULL,
+      user_id text NOT NULL,
+      since timestamptz NOT NULL DEFAULT now(),
+      last_touch timestamptz NOT NULL DEFAULT now(),
+      busy boolean NOT NULL DEFAULT false,
+      PRIMARY KEY (gate, run_id)
+    )
+  `,
+  `    CREATE TABLE IF NOT EXISTS gate_served (
+      gate text NOT NULL,
+      user_id text NOT NULL,
+      turn bigint NOT NULL DEFAULT 0,
+      PRIMARY KEY (gate, user_id)
+    )
+  `,
 ]
 
 export async function initDb() {
@@ -223,6 +242,8 @@ export async function purgeStale() {
   await db.exec(sql`DELETE FROM signup_attempts WHERE created_at < now() - interval '24 hours'`)
   await db.exec(sql`DELETE FROM discord_link_codes WHERE expires_at < now()`)
   await db.exec(sql`DELETE FROM sandbox_usage WHERE day < current_date - 7`)
+  // Gate leases orphaned by a crash are reaped by lazy expiry anyway; this bounds the tables.
+  await db.exec(sql`DELETE FROM gate_holders WHERE last_touch < now() - interval '1 day'`)
   await db.exec(sql`
     DELETE FROM runs
     WHERE status NOT IN ('processing', 'awaiting_approval')

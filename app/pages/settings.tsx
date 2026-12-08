@@ -19,6 +19,8 @@ export interface SettingsPageProps {
   apps: { toolkit: string; connected: boolean }[] | null
   // Open-access mode only: every toolkit Composio offers, for the connect picker's autocomplete.
   appCatalog?: { slug: string; name: string }[] | null
+  // True only when the plan may connect any catalog app (Trial open scope); gates the picker.
+  appCatalogOpen?: boolean
   appsError?: boolean
   notice?: string
   error?: string
@@ -34,6 +36,11 @@ const APP_NAMES: Record<string, string> = {
   linear: "Linear",
 }
 const appName = (toolkit: string) => APP_NAMES[toolkit] ?? toolkit
+// Last-resort label for a slug nobody gave a name: "my_app" -> "My app".
+const humanize = (slug: string) => {
+  const words = slug.replace(/[_-]+/g, " ").trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : slug
+}
 
 export function SettingsPage(handle: Handle<SettingsPageProps>) {
   return () => {
@@ -94,33 +101,37 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
               </p>
               {p.plan === "free" ? <p>{"Free plan includes a few apps — Trial unlocks the full catalog."}</p> : null}
               {p.appsError ? <p class="auth-err">{"Could not load your apps right now."}</p> : null}
-              <ul class="wl-apps">
-                {p.apps.map((app) => (
-                  <li key={app.toolkit}>
-                    <strong>{appName(app.toolkit)}</strong>
-                    {app.connected ? (
-                      <>
-                        {" · connected "}
+              <ul class="wl-app-grid">
+                {p.apps.map((app) => {
+                  const name =
+                    p.appCatalog?.find((entry) => entry.slug === app.toolkit)?.name ?? appName(app.toolkit)
+                  const label = name === app.toolkit ? humanize(app.toolkit) : name
+                  return (
+                    <li key={app.toolkit} class="wl-app">
+                      <span class="wl-app-name">{label}</span>
+                      {app.connected ? (
+                        <span class="wl-app-state wl-app-on">{"Connected"}</span>
+                      ) : (
+                        <span class="wl-app-state">{"Not connected"}</span>
+                      )}
+                      {app.connected ? (
                         <form method="post" action="/settings/apps/disconnect" class="wl-inline">
                           <input type="hidden" name="toolkit" value={app.toolkit} />
                           <SubmitButton buttonClass="btn btn-sm" label="Disconnect" pendingLabel="Disconnecting…" />
                         </form>
-                      </>
-                    ) : (
-                      // Every unconnected row here is one the plan may use (Free sees only its allowed
-                      // apps), so Connect always applies. A link, not a form: the sign-in happens on
-                      // another site, which a form post's redirect may not reach.
-                      <>
-                        {" · "}
+                      ) : (
+                        // Every unconnected row here is one the plan may use (Free sees only its allowed
+                        // apps), so Connect always applies. A link, not a form: the sign-in happens on
+                        // another site, which a form post's redirect may not reach.
                         <a class="btn btn-sm" href={`/settings/apps/connect?app=${encodeURIComponent(app.toolkit)}`}>
                           {"Connect"}
                         </a>
-                      </>
-                    )}
-                  </li>
-                ))}
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
-              {p.appCatalog?.length && p.plan === "trial" ? (
+              {p.appCatalog?.length && p.appCatalogOpen ? (
                 // Open access: pick any Composio app by name. The datalist gives autocomplete without JS;
                 // the connect route is a GET link, so a plain get-form reaches it same-origin.
                 <form method="get" action="/settings/apps/connect" class="wl-stack">
