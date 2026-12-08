@@ -205,14 +205,22 @@ async function generateValidated<T>(
 
 const NO_DISCORD_NOTE = `\n\nNo Discord server is connected for this user, so never plan discord_* tools. If the request needs Discord, return an answer telling them to open the Cowork tab, run /link in their server and enter the code it gives them.`;
 
-// Which apps the person has connected through Composio. undefined: not on offer (the tools are not even described).
-// An empty list: on offer but nothing connected yet.
-const APPS_NOTE = (apps?: string[]) =>
-  apps === undefined
-    ? ""
-    : apps.length
-    ? `\n\nConnectors for this user: ${apps.join(", ")}. Use composio_* tools only for these apps. Call composio_search_tools to find the exact tool slug and its required arguments before composio_execute; never guess either. Actions that change something pause for the owner's approval before they run.`
-    : `\n\nThis user has not connected any apps, so never plan composio_* tools. If the request needs an app (email, calendar, GitHub, Slack, Notion...), return an answer telling them to connect it in Settings under Connectors.`;
+// Which connectors the person can use through Composio, and which they could still switch on.
+// undefined: not on offer (the tools are not even described).
+export interface AgentApps {
+  usable: string[]
+  connectable?: string[]
+}
+
+const APPS_NOTE = (apps?: AgentApps) => {
+  if (apps === undefined) return ""
+  const connectable = apps.connectable?.length
+    ? ` The user can also connect these in Settings → Connectors: ${apps.connectable.join(", ")} — mention them when relevant, but composio_* tools only work for apps that are already usable.`
+    : ""
+  return apps.usable.length
+    ? `\n\nConnectors for this user: ${apps.usable.join(", ")}. Use composio_* tools only for these apps. Call composio_search_tools to find the exact tool slug and its required arguments before composio_execute; never guess either. Actions that change something pause for the owner's approval before they run.${connectable}`
+    : `\n\nThis user has no connectors set up, so never plan composio_* tools. If the request needs an app (email, calendar, GitHub, Slack, Notion...), return an answer telling them to connect it in Settings under Connectors.${connectable}`
+}
 
 const PLAN_NOTE = (plan?: "free" | "full") =>
   plan === undefined
@@ -226,8 +234,8 @@ export async function generateAgentPlan(
   opts?: {
     discordConnected?: boolean
     plan?: "free" | "full"
-    // Connected apps (see APPS_NOTE). Leave out when connected apps are not on offer.
-    apps?: string[]
+    // Connectors (see APPS_NOTE). Leave out when they are not on offer.
+    apps?: AgentApps
     guildEntities?: () => Promise<GuildEntities | null>
   },
 ): Promise<AgentPlan | { type: "answer"; answer: string }> {
@@ -287,7 +295,7 @@ export async function generateAgentPlan(
 // final answer and writes it in the same JSON object.
 export async function generateAgentTurn(
   messages: AgentMessage[],
-  opts?: { plan?: "free" | "full"; apps?: string[]; memory?: AgentMemory },
+  opts?: { plan?: "free" | "full"; apps?: AgentApps; memory?: AgentMemory },
 ): Promise<AgentTurn> {
   const prompt = JSON.stringify({
     conversation: messages,

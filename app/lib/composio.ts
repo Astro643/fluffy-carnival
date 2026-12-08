@@ -65,6 +65,16 @@ export async function connectedToolkits(userId: string, toolkits?: readonly stri
 // Apps the agent may actually use: real connections plus no-auth toolkits in scope (they need no
 // sign-in). For the open catalog that is every no-auth app Composio has — fine for search, too noisy
 // for the planner note, so callers choose.
+// What the planner should know: `usable` apps work right now (connections + in-scope no-auth apps;
+// for the open catalog just the real connections, the no-auth catalog is too big to list), and
+// `connectable` apps the person could switch on in Settings (only meaningful for list-scoped plans).
+export async function planningApps(userId: string, scope: readonly string[] | null): Promise<{ usable: string[]; connectable: string[] }> {
+  if (scope === null) return { usable: await connectedToolkits(userId), connectable: [] }
+  const usable = await usableToolkits(userId, scope)
+  const connectable = scope.filter((slug) => !usable.includes(slug))
+  return { usable, connectable }
+}
+
 export async function usableToolkits(userId: string, scope: readonly string[] | null): Promise<string[]> {
   const connected = await connectedToolkits(userId, scope ?? undefined)
   const noAuth = await noAuthSlugs(scope)

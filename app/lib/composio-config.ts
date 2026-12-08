@@ -53,17 +53,12 @@ export const composioUserId = (userId: string) => `controller_${userId}`
 // configured, or the operator key which has no person), otherwise the connected app slugs (possibly none) filtered
 // to what the plan may use. A failed lookup counts as "none connected" so a Composio outage never blocks planning;
 // the tools check again before they run.
-export async function appsForPlanning(userId: string, actor: ComposioActor): Promise<string[] | undefined> {
+export async function appsForPlanning(userId: string, actor: ComposioActor): Promise<{ usable: string[]; connectable: string[] } | undefined> {
   if (!composioEnabled() || actor === "operator") return undefined
   const scope = composioScope(actor)
   try {
-    const composio = await import("./composio.ts")
-    // Open catalog: only real connections (the no-auth catalog is too big to list). List-scoped plans also
-    // get their in-scope no-auth apps, which need no sign-in.
-    return scope === null
-      ? await composio.connectedToolkits(userId)
-      : await composio.usableToolkits(userId, scope)
+    return await (await import("./composio.ts")).planningApps(userId, scope)
   } catch {
-    return []
+    return { usable: [], connectable: [] }
   }
 }

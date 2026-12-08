@@ -41,15 +41,7 @@ const humanize = (slug: string) => {
   const words = slug.replace(/[_-]+/g, " ").trim()
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : slug
 }
-// Two-letter monogram for the app tile: "Google Calendar" -> "GC".
-const monogram = (name: string) =>
-  name
-    .split(/[\s_-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join("")
-    .toUpperCase()
+
 
 export function SettingsPage(handle: Handle<SettingsPageProps>) {
   return () => {
@@ -117,17 +109,7 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
                   const label = name === app.toolkit ? humanize(app.toolkit) : name
                   return (
                     <li key={app.toolkit} class="wl-app">
-                      <span class="wl-app-mark" aria-hidden="true">{monogram(label)}</span>
-                      <span class="wl-app-info">
-                        <span class="wl-app-name">{label}</span>
-                        {app.noAuth ? (
-                          <span class="wl-app-state wl-app-on">{"No sign-in needed"}</span>
-                        ) : app.connected ? (
-                          <span class="wl-app-state wl-app-on">{"Connected"}</span>
-                        ) : (
-                          <span class="wl-app-state">{"Not connected"}</span>
-                        )}
-                      </span>
+                      <span class="wl-app-name" title={app.toolkit}>{label}</span>
                       {app.noAuth ? null : app.connected ? (
                         <form method="post" action="/settings/apps/disconnect" class="wl-inline">
                           <input type="hidden" name="toolkit" value={app.toolkit} />
