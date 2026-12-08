@@ -132,7 +132,7 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
                 // the connect route is a GET link, so a plain get-form reaches it same-origin.
                 <form method="get" action="/settings/apps/connect" class="wl-stack">
                   <label class="wl-label">
-                    {"Add a connector"}
+                    {"Search apps"}
                     <input type="text" name="app" list="app-catalog" placeholder="app name or slug" autoComplete="off" required />
                     <datalist id="app-catalog">
                       {p.appCatalog.map((entry) => (
