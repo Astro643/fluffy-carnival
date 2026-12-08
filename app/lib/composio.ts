@@ -25,7 +25,7 @@ const CONNECTION_CACHE_MS = 30_000
 
 let sdk: Composio | null = null
 function client(): Composio {
-  if (!process.env.COMPOSIO_API_KEY) throw new Error("Connected apps are not configured on this server.")
+  if (!process.env.COMPOSIO_API_KEY) throw new Error("Connectors are not configured on this server.")
   sdk ??= new Composio({ apiKey: process.env.COMPOSIO_API_KEY })
   return sdk
 }
@@ -183,10 +183,10 @@ export async function searchTools(userId: string, args: Record<string, unknown>,
     const scope = composioScope(actor)
     const connected = await usableToolkits(userId, scope)
     if (!connected.length) {
-      return { ok: false, output: "No apps are connected. The person can connect them in Settings → Connected apps." }
+      return { ok: false, output: "No apps are connected. The person can connect them in Settings → Connectors." }
     }
     if (wanted && !connected.includes(wanted)) {
-      return { ok: false, output: `"${wanted}" is not connected. Connected apps: ${connected.join(", ")}.` }
+      return { ok: false, output: `"${wanted}" is not connected. Connectors: ${connected.join(", ")}.` }
     }
     const tools = await client().tools.getRawComposioTools({ search: query, toolkits: wanted ? [wanted] : connected, limit: SEARCH_LIMIT })
     if (!tools.length) return { ok: true, output: `No matching tools in ${wanted ?? connected.join(", ")}. Try different words.` }
@@ -224,7 +224,7 @@ export async function executeTool(userId: string, args: Record<string, unknown>,
       ? undefined
       : (await listConnections(userId, scope ?? undefined)).find((entry) => entry.toolkit === toolkit)
     if (!noAuth && !connection) {
-      return { ok: false, output: `${toolkit} is not connected. The person can connect it in Settings → Connected apps.` }
+      return { ok: false, output: `${toolkit} is not connected. The person can connect it in Settings → Connectors.` }
     }
 
     const result = await composio.tools.execute(

@@ -815,7 +815,7 @@ export async function executeAgentTool(call: AgentToolCall, ctx?: AgentToolConte
     if (call.tool === "composio_search_tools" || call.tool === "composio_execute") {
       // Loaded on demand so a deployment (or a test) without Composio never pulls the SDK in.
       const composio = await import("./composio.ts");
-      if (!ctx?.userId) return { ok: false, output: "Connected apps need a signed-in person; the operator key cannot use them." };
+      if (!ctx?.userId) return { ok: false, output: "Connectors need a signed-in person; the operator key cannot use them." };
       // The plan decides which connected apps this person may use (full catalog on Trial, a fixed
       // list on Free); composio.ts enforces it again on every call.
       const actor = ctx.plan === "operator" ? "trial" : (ctx.plan ?? "free");

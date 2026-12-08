@@ -104,11 +104,11 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
 
           {p.apps ? (
             <section class="wl-card" id="apps" aria-labelledby="st-apps">
-              <h2 id="st-apps">{"Connected apps"}</h2>
+              <h2 id="st-apps">{"Connectors"}</h2>
               <p>
-                {"Let Controller read and act in your own accounts. It always asks before anything that could change something, such as sending, creating or deleting. Disconnecting removes the sign-in from Composio, the service that holds it."}
+                {"Connectors let Controller read and act in your own accounts. It always asks before anything that could change something, such as sending, creating or deleting. Disconnecting removes the sign-in from Composio, the service that holds it."}
               </p>
-              {p.plan === "free" ? <p>{"Free plan includes a few apps — Trial unlocks the full catalog."}</p> : null}
+              {p.plan === "free" ? <p>{"Free plan includes a few connectors — Trial unlocks the full catalog."}</p> : null}
               {p.appsError ? <p class="auth-err">{"Could not load your apps right now."}</p> : null}
               <ul class="wl-app-grid">
                 {p.apps.map((app) => {
@@ -150,7 +150,7 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
                 // the connect route is a GET link, so a plain get-form reaches it same-origin.
                 <form method="get" action="/settings/apps/connect" class="wl-stack">
                   <label class="wl-label">
-                    {"Connect another app"}
+                    {"Add a connector"}
                     <input type="text" name="app" list="app-catalog" placeholder="app name or slug" autoComplete="off" required />
                     <datalist id="app-catalog">
                       {p.appCatalog.map((entry) => (

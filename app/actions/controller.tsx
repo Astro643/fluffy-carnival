@@ -643,7 +643,7 @@ export default createController(routes, {
         return renderSettings(context, user, { error: "That link did not start on this site.", status: 403 })
       }
       if (!composioEnabled()) {
-        return renderSettings(context, user, { error: "Connected apps are not available right now.", status: 403 })
+        return renderSettings(context, user, { error: "Connectors are not available right now.", status: 403 })
       }
       if (!allowOnce(appConnectByUser, user.id, 10)) {
         return renderSettings(context, user, { error: "Too many attempts. Try again in a few minutes.", status: 429 })

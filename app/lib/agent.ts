@@ -211,8 +211,8 @@ const APPS_NOTE = (apps?: string[]) =>
   apps === undefined
     ? ""
     : apps.length
-    ? `\n\nConnected apps for this user: ${apps.join(", ")}. Use composio_* tools only for these apps. Call composio_search_tools to find the exact tool slug and its required arguments before composio_execute; never guess either. Actions that change something pause for the owner's approval before they run.`
-    : `\n\nThis user has not connected any apps, so never plan composio_* tools. If the request needs an app (email, calendar, GitHub, Slack, Notion...), return an answer telling them to connect it in Settings under Connected apps.`;
+    ? `\n\nConnectors for this user: ${apps.join(", ")}. Use composio_* tools only for these apps. Call composio_search_tools to find the exact tool slug and its required arguments before composio_execute; never guess either. Actions that change something pause for the owner's approval before they run.`
+    : `\n\nThis user has not connected any apps, so never plan composio_* tools. If the request needs an app (email, calendar, GitHub, Slack, Notion...), return an answer telling them to connect it in Settings under Connectors.`;
 
 const PLAN_NOTE = (plan?: "free" | "full") =>
   plan === undefined
