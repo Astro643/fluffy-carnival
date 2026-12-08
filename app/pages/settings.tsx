@@ -16,9 +16,9 @@ export interface SettingsPageProps {
   guildName: string | null
   runCount: number
   // Connected apps (Composio). null when the feature is off or could not be read; otherwise one row per offered app.
-  apps: { toolkit: string; connected: boolean }[] | null
+  apps: { toolkit: string; connected: boolean; noAuth?: boolean }[] | null
   // Open-access mode only: every toolkit Composio offers, for the connect picker's autocomplete.
-  appCatalog?: { slug: string; name: string }[] | null
+  appCatalog?: { slug: string; name: string; noAuth?: boolean }[] | null
   // True only when the plan may connect any catalog app (Trial open scope); gates the picker.
   appCatalogOpen?: boolean
   appsError?: boolean
@@ -109,12 +109,14 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
                   return (
                     <li key={app.toolkit} class="wl-app">
                       <span class="wl-app-name">{label}</span>
-                      {app.connected ? (
+                      {app.noAuth ? (
+                        <span class="wl-app-state wl-app-on">{"No sign-in needed"}</span>
+                      ) : app.connected ? (
                         <span class="wl-app-state wl-app-on">{"Connected"}</span>
                       ) : (
                         <span class="wl-app-state">{"Not connected"}</span>
                       )}
-                      {app.connected ? (
+                      {app.noAuth ? null : app.connected ? (
                         <form method="post" action="/settings/apps/disconnect" class="wl-inline">
                           <input type="hidden" name="toolkit" value={app.toolkit} />
                           <SubmitButton buttonClass="btn btn-sm" label="Disconnect" pendingLabel="Disconnecting…" />
@@ -142,6 +144,7 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
                       {p.appCatalog.map((entry) => (
                         <option key={entry.slug} value={entry.slug}>
                           {entry.name}
+                          {entry.noAuth ? " (no sign-in needed)" : ""}
                         </option>
                       ))}
                     </datalist>

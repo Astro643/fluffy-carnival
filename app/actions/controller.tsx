@@ -203,7 +203,7 @@ async function renderSettings(
   const returned = url.searchParams.get("status")
   if (returned === "success" && !notice) notice = "App connected."
   if (returned === "failed" && !extra.error) extra = { ...extra, error: "That app could not be connected. Try again." }
-  let apps: { toolkit: string; connected: boolean }[] | null = null
+  let apps: { toolkit: string; connected: boolean; noAuth?: boolean }[] | null = null
   let appsError = false
   // Full-catalog plans (Trial by default): the picker's whole Composio catalog, fetched once and cached.
   // List-scoped plans (Free, or a restricted COMPOSIO_TOOLKITS) get rows for their allowed apps instead.
@@ -214,7 +214,11 @@ async function renderSettings(
     try {
       const composio = await import("../lib/composio.ts")
       const status = await composio.appStatus(user.id, appActor)
-      apps = status.map((entry) => ({ toolkit: entry.toolkit, connected: entry.connectionId !== null }))
+      apps = status.map((entry) => ({
+        toolkit: entry.toolkit,
+        connected: entry.connectionId !== null || entry.noAuth === true,
+        ...(entry.noAuth ? { noAuth: true } : {}),
+      }))
       // The catalog doubles as the display-name source for every plan (cached ~10 min in composio.ts);
       // list-scoped plans just don't get the connect picker.
       appCatalog = await composio.toolkitCatalog().catch(() => null)

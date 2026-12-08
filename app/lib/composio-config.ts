@@ -57,7 +57,12 @@ export async function appsForPlanning(userId: string, actor: ComposioActor): Pro
   if (!composioEnabled() || actor === "operator") return undefined
   const scope = composioScope(actor)
   try {
-    return await (await import("./composio.ts")).connectedToolkits(userId, scope ?? undefined)
+    const composio = await import("./composio.ts")
+    // Open catalog: only real connections (the no-auth catalog is too big to list). List-scoped plans also
+    // get their in-scope no-auth apps, which need no sign-in.
+    return scope === null
+      ? await composio.connectedToolkits(userId)
+      : await composio.usableToolkits(userId, scope)
   } catch {
     return []
   }

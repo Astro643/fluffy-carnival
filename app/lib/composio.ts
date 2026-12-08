@@ -62,22 +62,42 @@ export async function connectedToolkits(userId: string, toolkits?: readonly stri
   return [...new Set((await listConnections(userId, toolkits)).map((connection) => connection.toolkit))]
 }
 
+// Apps the agent may actually use: real connections plus no-auth toolkits in scope (they need no
+// sign-in). For the open catalog that is every no-auth app Composio has — fine for search, too noisy
+// for the planner note, so callers choose.
+export async function usableToolkits(userId: string, scope: readonly string[] | null): Promise<string[]> {
+  const connected = await connectedToolkits(userId, scope ?? undefined)
+  const noAuth = await noAuthSlugs(scope)
+  return [...new Set([...connected, ...noAuth])]
+}
+
 const CATALOG_CACHE_MS = 10 * 60_000
-let catalogCache: { at: number; items: { slug: string; name: string }[] } | null = null
+let catalogCache: { at: number; items: { slug: string; name: string; noAuth: boolean }[] } | null = null
 
 // Every toolkit Composio offers (open-access mode only). The catalog changes rarely, so it is cached;
-// a failed fetch is not cached so the next Settings load retries.
-export async function toolkitCatalog(): Promise<{ slug: string; name: string }[]> {
+// a failed fetch is not cached so the next Settings load retries. `noAuth` marks apps that need no
+// sign-in at all — their tools run without a connected account.
+export async function toolkitCatalog(): Promise<{ slug: string; name: string; noAuth: boolean }[]> {
   if (catalogCache && Date.now() - catalogCache.at < CATALOG_CACHE_MS) return catalogCache.items
   // The SDK's list response is a bare array (its next_cursor is dropped in the transform), so ask
   // for a large page in one call rather than paginate.
   const page = await client().toolkits.get({ limit: 1000, sortBy: "alphabetically" })
   const items = page
     .filter((toolkit) => toolkit.slug && toolkit.name)
-    .map((toolkit) => ({ slug: toolkit.slug.toLowerCase(), name: toolkit.name }))
+    .map((toolkit) => ({ slug: toolkit.slug.toLowerCase(), name: toolkit.name, noAuth: toolkit.noAuth === true }))
     .sort((a, b) => a.name.localeCompare(b.name))
   catalogCache = { at: Date.now(), items }
   return items
+}
+
+// Slugs in `scope` that need no connected account (null scope = every no-auth toolkit Composio has).
+async function noAuthSlugs(scope: readonly string[] | null): Promise<Set<string>> {
+  try {
+    const catalog = await toolkitCatalog()
+    return new Set(catalog.filter((entry) => entry.noAuth && (scope === null || scope.includes(entry.slug))).map((entry) => entry.slug))
+  } catch {
+    return new Set() // catalog unreachable: treat everything as auth-required (the safe default)
+  }
 }
 
 // Starts the hosted sign-in for one app and returns the address to send the person to. Composio sends them back to
@@ -92,6 +112,9 @@ export async function startConnection(userId: string, toolkit: string, callbackU
     if (!catalog.some((entry) => entry.slug === slug)) throw new Error("That app is not on Composio.")
   } else if (!scope.includes(slug)) {
     throw new Error("That app is not available on your plan.")
+  }
+  if ((await noAuthSlugs(scope)).has(slug)) {
+    throw new Error(`"${slug}" needs no sign-in — its tools already work without connecting an account.`)
   }
   const composio = client()
   const existing = await composio.authConfigs.list({ toolkit: slug })
@@ -132,15 +155,17 @@ export async function deleteAllConnections(userId: string): Promise<number> {
 
 // What the Settings page shows. Full-catalog plans get only their real connections (the picker gets
 // the catalog separately); list-scoped plans get one row per app they may connect, connected or not.
-export async function appStatus(userId: string, actor: ComposioActor): Promise<{ toolkit: string; connectionId: string | null }[]> {
+export async function appStatus(userId: string, actor: ComposioActor): Promise<{ toolkit: string; connectionId: string | null; noAuth?: boolean }[]> {
   const scope = composioScope(actor)
   const connections = await listConnections(userId, scope ?? undefined)
   if (scope === null) {
     return connections.map((connection) => ({ toolkit: connection.toolkit, connectionId: connection.id }))
   }
+  const noAuth = await noAuthSlugs(scope)
   return scope.map((toolkit) => ({
     toolkit,
     connectionId: connections.find((connection) => connection.toolkit === toolkit)?.id ?? null,
+    ...(noAuth.has(toolkit) ? { noAuth: true } : {}),
   }))
 }
 
@@ -148,7 +173,8 @@ export async function searchTools(userId: string, args: Record<string, unknown>,
   try {
     const query = requiredString(args, "query", 200)
     const wanted = optionalString(args, "toolkit", 40)?.toLowerCase()
-    const connected = await connectedToolkits(userId, composioScope(actor) ?? undefined)
+    const scope = composioScope(actor)
+    const connected = await usableToolkits(userId, scope)
     if (!connected.length) {
       return { ok: false, output: "No apps are connected. The person can connect them in Settings → Connected apps." }
     }
@@ -185,14 +211,20 @@ export async function executeTool(userId: string, args: Record<string, unknown>,
     if (scope !== null && !scope.includes(toolkit)) {
       return { ok: false, output: `Tools from "${toolkit || "that app"}" are not available on your plan.` }
     }
-    const connection = (await listConnections(userId, scope ?? undefined)).find((entry) => entry.toolkit === toolkit)
-    if (!connection) return { ok: false, output: `${toolkit} is not connected. The person can connect it in Settings → Connected apps.` }
+    // No-auth toolkits run without a connected account; everything else needs an ACTIVE one for this person.
+    const noAuth = (await noAuthSlugs(scope)).has(toolkit)
+    const connection = noAuth
+      ? undefined
+      : (await listConnections(userId, scope ?? undefined)).find((entry) => entry.toolkit === toolkit)
+    if (!noAuth && !connection) {
+      return { ok: false, output: `${toolkit} is not connected. The person can connect it in Settings → Connected apps.` }
+    }
 
     const result = await composio.tools.execute(
       slug,
       {
         userId: composioUserId(userId),
-        connectedAccountId: connection.id,
+        ...(connection ? { connectedAccountId: connection.id } : {}),
         arguments: input as Record<string, unknown>,
         ...(tool.version ? { version: tool.version } : { dangerouslySkipVersionCheck: true }),
       },
