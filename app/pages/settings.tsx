@@ -136,9 +136,8 @@ export function SettingsPage(handle: Handle<SettingsPageProps>) {
                     <input type="text" name="app" list="app-catalog" placeholder="app name or slug" autoComplete="off" required />
                     <datalist id="app-catalog">
                       {p.appCatalog.map((entry) => (
-                        <option key={entry.slug} value={entry.slug}>
-                          {entry.name}
-                          {entry.noAuth ? " (no sign-in needed)" : ""}
+                        <option key={entry.slug} value={entry.name}>
+                          {entry.noAuth ? "No sign-in needed" : ""}
                         </option>
                       ))}
                     </datalist>

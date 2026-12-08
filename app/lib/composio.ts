@@ -116,15 +116,20 @@ const authConfigCache = new Map<string, string>()
 // Starts the hosted sign-in for one app and returns the address to send the person to. Composio sends them back to
 // `callbackUrl` with ?status=success or ?status=failed.
 export async function startConnection(userId: string, toolkit: string, callbackUrl: string, actor: ComposioActor): Promise<string> {
-  const slug = toolkit.trim().toLowerCase()
-  if (!/^[a-z0-9_]{2,50}$/.test(slug)) throw new Error("That app is not available.")
+  const raw = toolkit.trim()
   const scope = composioScope(actor)
+  let slug: string
   if (scope === null) {
-    // Full catalog: the slug must be a real Composio toolkit.
+    // Full catalog: accept a slug or the app's display name (the Settings picker submits names).
     const catalog = await toolkitCatalog()
-    if (!catalog.some((entry) => entry.slug === slug)) throw new Error("That app is not on Composio.")
-  } else if (!scope.includes(slug)) {
-    throw new Error("That app is not available on your plan.")
+    const needle = raw.toLowerCase()
+    const match = catalog.find((entry) => entry.slug === needle) ?? catalog.find((entry) => entry.name.toLowerCase() === needle)
+    if (!match) throw new Error("That app is not on Composio.")
+    slug = match.slug
+  } else {
+    slug = raw.toLowerCase()
+    if (!/^[a-z0-9_]{2,50}$/.test(slug)) throw new Error("That app is not available.")
+    if (!scope.includes(slug)) throw new Error("That app is not available on your plan.")
   }
   if ((await noAuthSlugs(scope)).has(slug)) {
     throw new Error(`"${slug}" needs no sign-in — its tools already work without connecting an account.`)
