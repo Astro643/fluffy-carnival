@@ -100,6 +100,9 @@ async function noAuthSlugs(scope: readonly string[] | null): Promise<Set<string>
   }
 }
 
+// authConfig ids are durable; remembering them saves a list+maybe-create round trip on every connect.
+const authConfigCache = new Map<string, string>()
+
 // Starts the hosted sign-in for one app and returns the address to send the person to. Composio sends them back to
 // `callbackUrl` with ?status=success or ?status=failed.
 export async function startConnection(userId: string, toolkit: string, callbackUrl: string, actor: ComposioActor): Promise<string> {
@@ -117,8 +120,12 @@ export async function startConnection(userId: string, toolkit: string, callbackU
     throw new Error(`"${slug}" needs no sign-in — its tools already work without connecting an account.`)
   }
   const composio = client()
-  const existing = await composio.authConfigs.list({ toolkit: slug })
-  const authConfigId = existing.items[0]?.id ?? (await composio.authConfigs.create(slug, { type: "use_composio_managed_auth" })).id
+  let authConfigId = authConfigCache.get(slug)
+  if (!authConfigId) {
+    const existing = await composio.authConfigs.list({ toolkit: slug })
+    authConfigId = existing.items[0]?.id ?? (await composio.authConfigs.create(slug, { type: "use_composio_managed_auth" })).id
+    authConfigCache.set(slug, authConfigId)
+  }
   const request = await composio.connectedAccounts.link(composioUserId(userId), authConfigId, { callbackUrl })
   forget(userId)
   if (!request.redirectUrl) throw new Error("Composio did not return a sign-in address.")
