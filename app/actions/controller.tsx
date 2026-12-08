@@ -649,9 +649,11 @@ export default createController(routes, {
         return renderSettings(context, user, { error: "Too many attempts. Try again in a few minutes.", status: 429 })
       }
       const app = new URL(context.request.url).searchParams.get("app") ?? ""
+      console.info(`[settings] app connect start: ${app} (user ${user.id})`)
       try {
         const base = (process.env.BETTER_AUTH_URL ?? new URL(context.request.url).origin).replace(/\/+$/, "")
         const target = await (await import("../lib/composio.ts")).startConnection(user.id, app, `${base}/settings#apps`, accountPlan(user))
+        console.info(`[settings] app connect redirect: ${app} -> ${new URL(target).host}`)
         return redirect(target, 303)
       } catch (error) {
         console.error("app connect failed:", error)
